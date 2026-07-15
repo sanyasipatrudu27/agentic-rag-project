@@ -1,0 +1,222 @@
+{
+  "workflow": {
+    "id": "0p3KL7HcuiDzuZLm",
+    "name": "Agentic Rag Project",
+    "description": "Complete Agentic RAG system on FREE stack - Telegram Bot interface with PDF ingestion to Qdrant (HuggingFace embeddings) and Groq Llama 3 for agentic RAG chat.",
+    "active": true,
+    "createdAt": "2026-06-05T09:46:04.141Z",
+    "updatedAt": "2026-07-15T07:36:37.798Z",
+    "settings": {
+      "executionOrder": "v1",
+      "saveManualExecutions": true,
+      "callerPolicy": "workflowsFromSameOwner",
+      "binaryMode": "separate",
+      "availableInMCP": true
+    },
+    "architecture": {
+      "flowType": "Agentic RAG",
+      "interface": "Telegram Bot",
+      "vectorDB": "Qdrant",
+      "embeddings": "HuggingFace (sentence-transformers/all-MiniLM-L6-v2)",
+      "llm": "Groq (Llama 3.3-70b)",
+      "stack": "100% FREE"
+    },
+    "branches": {
+      "pdf_ingestion": {
+        "trigger": "Telegram Document",
+        "flow": [
+          "Get File Info",
+          "Load PDF Document",
+          "HF Embeddings (Ingest)",
+          "Store in Qdrant",
+          "Send Upload Confirmation"
+        ],
+        "chunkSize": "500 chars with 50 char overlap"
+      },
+      "chat_rag": {
+        "trigger": "Telegram Text Message",
+        "flow": [
+          "RAG Agent (Groq Llama 3)",
+          "Search Knowledge Base (Qdrant Retrieval Tool)",
+          "Conversation Memory (Per Chat ID)",
+          "Send Reply"
+        ],
+        "memoryType": "BufferWindow"
+      }
+    },
+    "nodes": {
+      "triggers": [
+        {
+          "name": "Telegram Trigger",
+          "type": "n8n-nodes-base.telegramTrigger",
+          "typeVersion": 1.1,
+          "purpose": "Receives documents and text messages from users"
+        }
+      ],
+      "logic": [
+        {
+          "name": "⚙️ Bot Config",
+          "type": "n8n-nodes-base.set",
+          "typeVersion": 3.4,
+          "purpose": "Builds file download URL for PDF documents"
+        },
+        {
+          "name": "Has Document?",
+          "type": "n8n-nodes-base.if",
+          "typeVersion": 2.1,
+          "purpose": "Routes PDF uploads vs text messages"
+        }
+      ],
+      "ai_components": [
+        {
+          "name": "RAG Agent",
+          "type": "@n8n/n8n-nodes-langchain.agent",
+          "model": "Groq Llama 3.3-70b",
+          "purpose": "Agentic RAG - searches knowledge base for user questions",
+          "maxIterations": 5,
+          "temperature": 0.2
+        },
+        {
+          "name": "Groq LLM (Llama 3)",
+          "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+          "purpose": "Language model for response generation",
+          "model": "llama-3.3-70b-versatile"
+        },
+        {
+          "name": "Qdrant Retrieval Tool",
+          "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+          "mode": "retrieve-as-tool",
+          "topK": 5,
+          "purpose": "Semantic search in knowledge base"
+        },
+        {
+          "name": "Conversation Memory",
+          "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+          "sessionKey": "Chat ID",
+          "purpose": "Maintains context per user chat"
+        }
+      ],
+      "embeddings": [
+        {
+          "name": "HF Embeddings (Ingest)",
+          "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+          "model": "sentence-transformers/all-MiniLM-L6-v2",
+          "dimensions": 384,
+          "purpose": "Embeds PDF chunks during ingestion"
+        },
+        {
+          "name": "HF Embeddings (Query)",
+          "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+          "model": "sentence-transformers/all-MiniLM-L6-v2",
+          "purpose": "Embeds user queries for semantic search"
+        }
+      ],
+      "vector_storage": [
+        {
+          "name": "Store in Qdrant",
+          "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+          "mode": "insert",
+          "collection": "rag_documents",
+          "purpose": "Stores PDF embeddings as vectors"
+        }
+      ],
+      "integrations": [
+        {
+          "name": "Get File Info",
+          "type": "n8n-nodes-base.telegram",
+          "purpose": "Retrieves PDF file metadata from Telegram"
+        },
+        {
+          "name": "Send Upload Confirmation",
+          "type": "n8n-nodes-base.telegram",
+          "purpose": "Confirms PDF processing to user"
+        },
+        {
+          "name": "Send Reply",
+          "type": "n8n-nodes-base.telegram",
+          "purpose": "Sends RAG answer back to user"
+        }
+      ],
+      "data_processing": [
+        {
+          "name": "Load PDF Document",
+          "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+          "loader": "pdfLoader",
+          "purpose": "Loads PDF binary as text documents"
+        }
+      ]
+    },
+    "credentials_required": [
+      {
+        "name": "Telegram Bot Token",
+        "type": "Telegram",
+        "where": "BotFather on Telegram",
+        "format": "123456:ABCdef...",
+        "scope": "Global (all Telegram nodes)"
+      },
+      {
+        "name": "HuggingFace API Key",
+        "type": "HuggingFace Token API",
+        "where": "Settings → Access Tokens on huggingface.co",
+        "format": "hf_...",
+        "scope": "Embedding nodes"
+      },
+      {
+        "name": "Qdrant Cluster URL + API Key",
+        "type": "Qdrant",
+        "where": "API Keys on cloud.qdrant.io",
+        "details": "Vector database for RAG storage"
+      },
+      {
+        "name": "Groq API Key",
+        "type": "Groq",
+        "where": "API Keys on console.groq.com",
+        "format": "gsk_...",
+        "scope": "LLM node"
+      }
+    ],
+    "setup_checklist": [
+      "✅ Create Telegram Bot via @BotFather",
+      "✅ Get HuggingFace Free API Token",
+      "✅ Create Qdrant Cloud free cluster",
+      "✅ Create Qdrant collection 'rag_documents' (vector size: 384)",
+      "✅ Get Groq Free API Key",
+      "✅ Add all credentials to n8n",
+      "✅ Update Bot Token in ⚙️ Bot Config node",
+      "✅ Activate workflow",
+      "✅ Test with /start command in Telegram"
+    ],
+    "usage": {
+      "pdf_upload": "Send PDF file to bot → Auto ingests into knowledge base",
+      "ask_question": "Send text message → Bot searches knowledge base and answers",
+      "memory": "Last 5 messages per user chat maintained in memory"
+    },
+    "deployment": {
+      "hosting": "n8n Cloud or Self-Hosted",
+      "webhooks": 4,
+      "webhook_ids": {
+        "telegram_trigger": "agentic-rag-tg-webhook-v1",
+        "get_file_info": "10cf2a50-a842-4dbe-8275-b36f25419f19",
+        "send_confirmation": "8efe051e-000f-4c9f-87e6-01b046942b5c",
+        "send_reply": "55bf1fe5-972d-46d9-8e7c-65789741269c"
+      },
+      "execution_mode": "Production (Always On)"
+    }
+  },
+  "free_stack_summary": {
+    "telegram": "FREE - Always",
+    "huggingface": "FREE - Inference API",
+    "qdrant": "FREE - 1 GB cluster",
+    "groq": "FREE - Llama 3 LLM",
+    "n8n": "FREE Tier or Cloud"
+  },
+  "export_metadata": {
+    "version": "2.0",
+    "exportDate": "2026-07-15",
+    "workflowStatus": "Active & Running",
+    "totalNodes": 24,
+    "triggers": 1,
+    "aiNodes": 7,
+    "integrationNodes": 3
+  }
+}
